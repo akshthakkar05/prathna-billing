@@ -19,11 +19,13 @@ import paymentsRouter from "./routes/payments.js";
 import authRouter from "./routes/auth.js";
 import { requireAuth, enforcePasswordChange } from "./middleware/auth.js";
 
-dotenv.config();
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const assetsDir = path.resolve(__dirname, "../assets");
+
+// Load server/.env reliably whether invoked from root or server directory
+dotenv.config({ path: path.resolve(__dirname, "../.env") });
+dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
