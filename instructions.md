@@ -16,7 +16,7 @@
 
 | Component | Platform | Primary URL / Host | Description |
 | :--- | :--- | :--- | :--- |
-| **Frontend** | **Vercel** | [https://prathna-billing.vercel.app](https://prathna-billing.vercel.app) | React + Vite Single Page Application |
+| **Frontend** | **Vercel** | [https://prathna-enterprise.vercel.app](https://prathna-enterprise.vercel.app) | React + Vite Single Page Application |
 | **Backend API** | **Render** | [https://prathna-billing.onrender.com](https://prathna-billing.onrender.com) | Node.js + Express + Prisma ORM |
 | **Database** | **Supabase** | `aws-0-ap-northeast-1.pooler.supabase.com` | Hosted PostgreSQL with PgBouncer Pooling |
 
@@ -56,7 +56,7 @@ Continuous deployment is enabled via **GitHub (`main` branch)**:
    ```
 2. **Automated Deployments**:
    - **Render**: Automatically pulls `main`, installs packages, runs `prisma generate`, and restarts the server with zero downtime.
-   - **Vercel**: Automatically compiles Vite production bundle and deploys to `https://prathna-billing.vercel.app`.
+   - **Vercel**: Automatically compiles Vite production bundle and deploys to `https://prathna-enterprise.vercel.app`.
 
 ---
 
@@ -70,7 +70,7 @@ NODE_ENV=production
 DATABASE_URL="postgresql://postgres.aropeqsqfwbrhyfyeekw:prathna-enterprise@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=15&pool_timeout=20"
 DIRECT_URL="postgresql://postgres.aropeqsqfwbrhyfyeekw:prathna-enterprise@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres"
 JWT_SECRET="089441f64633038f3363fc0e185d30e6f1ea7d41f559af015b9af750a4bf208753091f9c4e1d65edc1fbc0a26f7d5d95e792cd5b73ddf44d81e6994c1ac7d1f4"
-CORS_ORIGIN="https://prathna-billing.vercel.app"
+CORS_ORIGIN="https://prathna-enterprise.vercel.app,https://prathna-billing.vercel.app"
 ```
 
 ### Frontend (`client/.env` & Vercel Dashboard)
