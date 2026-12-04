@@ -135,23 +135,39 @@ function CustomerGstinInput({
       className="form-group"
       style={marginBottom !== undefined ? { marginBottom } : undefined}
     >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "8px",
-          marginBottom: "6px",
-          flexWrap: "wrap",
-        }}
-      >
-        <label className="form-label" style={{ marginBottom: 0 }}>
-          GSTIN{" "}
-          <span className="form-label-optional">
-            (optional, if registered business)
-          </span>
-        </label>
+      <label className="form-label">
+        GSTIN <span className="form-label-optional">(optional)</span>
+      </label>
+      <div style={{ display: "flex", gap: "8px", alignItems: "stretch" }}>
+        <input
+          type="text"
+          className="form-input"
+          placeholder={isNoGst ? "NO-GST" : "15-character GSTIN"}
+          value={value || ""}
+          disabled={isNoGst}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            ...(isNoGst
+              ? {
+                  background: "var(--bg-canvas)",
+                  color: "var(--text-secondary)",
+                  fontWeight: 600,
+                  cursor: "not-allowed",
+                }
+              : {}),
+          }}
+          onChange={(e) => {
+            const val = e.target.value.toUpperCase();
+            onChangeGstin(val);
+            const detectedState = getStateCodeFromGSTIN(val);
+            if (detectedState && onDetectedState) {
+              onDetectedState(detectedState);
+            }
+          }}
+        />
         <label
+          title="Mark as Non-GST Company (NO-GST)"
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -159,11 +175,15 @@ function CustomerGstinInput({
             fontSize: "0.8125rem",
             fontWeight: 600,
             cursor: "pointer",
+            whiteSpace: "nowrap",
+            flexShrink: 0,
             color: isNoGst ? "var(--primary)" : "var(--text-secondary)",
-            background: isNoGst ? "var(--primary-light, #eef2ff)" : "var(--bg-canvas)",
-            border: `1px solid ${isNoGst ? "var(--primary)" : "var(--border)"}`,
-            padding: "3px 9px",
-            borderRadius: "6px",
+            background: isNoGst
+              ? "var(--primary-light, #eef2ff)"
+              : "var(--bg-canvas)",
+            border: `1px solid ${isNoGst ? "var(--primary)" : "var(--border, #d1d5db)"}`,
+            padding: "0 11px",
+            borderRadius: "8px",
             userSelect: "none",
           }}
         >
@@ -173,36 +193,11 @@ function CustomerGstinInput({
             onChange={(e) => {
               onChangeGstin(e.target.checked ? "NO-GST" : "");
             }}
-            style={{ accentColor: "var(--primary)", cursor: "pointer" }}
+            style={{ accentColor: "var(--primary)", cursor: "pointer", margin: 0 }}
           />
-          <span>NO-GST (Non-GST Company)</span>
+          <span>NO-GST</span>
         </label>
       </div>
-      <input
-        type="text"
-        className="form-input"
-        placeholder={isNoGst ? "NO-GST (Non-GST Company)" : "15-character GSTIN"}
-        value={value || ""}
-        disabled={isNoGst}
-        style={
-          isNoGst
-            ? {
-                background: "var(--bg-canvas)",
-                color: "var(--text-secondary)",
-                fontWeight: 600,
-                cursor: "not-allowed",
-              }
-            : undefined
-        }
-        onChange={(e) => {
-          const val = e.target.value.toUpperCase();
-          onChangeGstin(val);
-          const detectedState = getStateCodeFromGSTIN(val);
-          if (detectedState && onDetectedState) {
-            onDetectedState(detectedState);
-          }
-        }}
-      />
       {hint && <span className="form-hint">{hint}</span>}
     </div>
   );
