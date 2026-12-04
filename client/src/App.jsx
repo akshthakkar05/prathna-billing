@@ -644,6 +644,10 @@ export default function App() {
     notes: "",
   });
   const [creatingSupplier, setCreatingSupplier] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState(null);
+  const [updatingSupplier, setUpdatingSupplier] = useState(false);
+  const [deletingSupplier, setDeletingSupplier] = useState(false);
+  const [confirmDeleteSupplier, setConfirmDeleteSupplier] = useState(false);
   const [showQuickSupplierModal, setShowQuickSupplierModal] = useState(false);
   const [quickSuppForm, setQuickSuppForm] = useState({
     name: "",
@@ -1624,6 +1628,69 @@ export default function App() {
       showToast(err.message, "error");
     } finally {
       setCreatingSupplier(false);
+    }
+  };
+
+  const handleUpdateSupplier = async (e) => {
+    e.preventDefault();
+    if (!editingSupplier) return;
+    if (!editingSupplier.name || !editingSupplier.name.trim()) {
+      showToast("Supplier name is required", "error");
+      return;
+    }
+
+    setUpdatingSupplier(true);
+    try {
+      const res = await authFetch(`/suppliers/${editingSupplier.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editingSupplier.name,
+          mobile: editingSupplier.mobile || "",
+          address: editingSupplier.address || "",
+          gstin: editingSupplier.gstin || "",
+          pan: editingSupplier.pan || "",
+          notes: editingSupplier.notes || "",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update supplier");
+
+      showToast(`Supplier "${data.name}" updated successfully!`, "success");
+      setEditingSupplier(null);
+      setConfirmDeleteSupplier(false);
+      await loadData();
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setUpdatingSupplier(false);
+    }
+  };
+
+  const handleDeleteSupplier = async () => {
+    if (!editingSupplier) return;
+
+    setDeletingSupplier(true);
+    try {
+      const res = await authFetch(`/suppliers/${editingSupplier.id}`, {
+        method: "DELETE",
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to remove supplier");
+
+      showToast(data.message || "Supplier removed successfully", "success");
+      if (selectedSupplierId === editingSupplier.id) {
+        setSelectedSupplierId("");
+      }
+      setEditingSupplier(null);
+      setConfirmDeleteSupplier(false);
+      await loadData();
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setDeletingSupplier(false);
     }
   };
 
@@ -3072,7 +3139,7 @@ export default function App() {
               <div className="dashboard-title-area">
                 {companySettings.logoUrl && (
                   <img
-                    src={companySettings.logoUrl}
+                    src={getLogoSrc(companySettings.logoUrl)}
                     alt={companySettings.name || "Company Logo"}
                     className="dashboard-brand-badge"
                   />
@@ -7978,24 +8045,13 @@ export default function App() {
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label">
-                      GSTIN{" "}
-                      <span className="form-label-optional">(optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="15-character GSTIN"
-                      value={supplierForm.gstin}
-                      onChange={(e) =>
-                        setSupplierForm({
-                          ...supplierForm,
-                          gstin: e.target.value.toUpperCase(),
-                        })
-                      }
-                    />
-                  </div>
+                  <CustomerGstinInput
+                    value={supplierForm.gstin}
+                    hint={null}
+                    onChangeGstin={(val) =>
+                      setSupplierForm((prev) => ({ ...prev, gstin: val }))
+                    }
+                  />
                 </div>
 
                 <div className="form-group">
@@ -8122,15 +8178,44 @@ export default function App() {
                             <td>{s.address || "—"}</td>
                             <td>{s.gstin || "—"}</td>
                             <td style={{ textAlign: "right" }}>
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => openSupplierLedger(s)}
-                                title="View Supplier Account Statement & Ledger"
+                              <div
+                                style={{
+                                  display: "inline-flex",
+                                  gap: "6px",
+                                  alignItems: "center",
+                                  justifyContent: "flex-end",
+                                }}
                               >
-                                <Receipt size={13} />
-                                <span>Statement / Ledger</span>
-                              </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => {
+                                    setConfirmDeleteSupplier(false);
+                                    setEditingSupplier({
+                                      id: s.id,
+                                      name: s.name || "",
+                                      mobile: s.mobile || "",
+                                      address: s.address || "",
+                                      gstin: s.gstin || "",
+                                      pan: s.pan || "",
+                                      notes: s.notes || "",
+                                    });
+                                  }}
+                                  title="Edit Supplier Details"
+                                >
+                                  <Edit2 size={13} />
+                                  <span>Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => openSupplierLedger(s)}
+                                  title="View Supplier Account Statement & Ledger"
+                                >
+                                  <Receipt size={13} />
+                                  <span>Statement / Ledger</span>
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -9830,23 +9915,14 @@ export default function App() {
                 />
               </div>
 
-              <div className="form-group" style={{ marginBottom: "12px" }}>
-                <label className="form-label">
-                  GSTIN <span className="form-label-optional">(optional)</span>
-                </label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="15-character GSTIN"
-                  value={quickSuppForm.gstin}
-                  onChange={(e) =>
-                    setQuickSuppForm({
-                      ...quickSuppForm,
-                      gstin: e.target.value.toUpperCase(),
-                    })
-                  }
-                />
-              </div>
+              <CustomerGstinInput
+                value={quickSuppForm.gstin}
+                marginBottom="12px"
+                hint={null}
+                onChangeGstin={(val) =>
+                  setQuickSuppForm((prev) => ({ ...prev, gstin: val }))
+                }
+              />
 
               <div className="form-group" style={{ marginBottom: "12px" }}>
                 <label className="form-label">
@@ -10077,6 +10153,222 @@ export default function App() {
                 >
                   {updatingCustomer ? "Saving..." : "Save Changes"}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: EDIT SUPPLIER */}
+      {/* ========================================================================= */}
+      {editingSupplier && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            if (!updatingSupplier && !deletingSupplier) {
+              setEditingSupplier(null);
+              setConfirmDeleteSupplier(false);
+            }
+          }}
+        >
+          <div
+            className="modal-content"
+            style={{ maxWidth: "500px" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">Edit Supplier Details</div>
+                <div
+                  style={{
+                    fontSize: "0.875rem",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  Update supplier contact, GSTIN, PAN, or address
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setEditingSupplier(null);
+                  setConfirmDeleteSupplier(false);
+                }}
+                disabled={updatingSupplier || deletingSupplier}
+                style={{ border: "none" }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateSupplier}>
+              <div className="form-group" style={{ marginBottom: "12px" }}>
+                <label className="form-label">
+                  Supplier Name{" "}
+                  <span style={{ color: "var(--status-danger)" }}>*</span>
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Supplier or distributor name"
+                  required
+                  autoFocus
+                  value={editingSupplier.name || ""}
+                  onChange={(e) =>
+                    setEditingSupplier({
+                      ...editingSupplier,
+                      name: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: "12px" }}>
+                <label className="form-label">
+                  Mobile Number{" "}
+                  <span className="form-label-optional">(optional)</span>
+                </label>
+                <input
+                  type="tel"
+                  className="form-input"
+                  placeholder="10-digit mobile number"
+                  value={editingSupplier.mobile || ""}
+                  onChange={(e) =>
+                    setEditingSupplier({
+                      ...editingSupplier,
+                      mobile: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <CustomerGstinInput
+                value={editingSupplier.gstin || ""}
+                marginBottom="12px"
+                hint={null}
+                onChangeGstin={(val) =>
+                  setEditingSupplier((prev) => ({ ...prev, gstin: val }))
+                }
+              />
+
+              <div className="form-group" style={{ marginBottom: "12px" }}>
+                <label className="form-label">
+                  PAN <span className="form-label-optional">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="10-character PAN"
+                  value={editingSupplier.pan || ""}
+                  onChange={(e) =>
+                    setEditingSupplier({
+                      ...editingSupplier,
+                      pan: e.target.value.toUpperCase(),
+                    })
+                  }
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: "20px" }}>
+                <label className="form-label">
+                  Address{" "}
+                  <span className="form-label-optional">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Office / warehouse address, city, state"
+                  value={editingSupplier.address || ""}
+                  onChange={(e) =>
+                    setEditingSupplier({
+                      ...editingSupplier,
+                      address: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  gap: "10px",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div>
+                  {!confirmDeleteSupplier ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={updatingSupplier || deletingSupplier}
+                      onClick={() => setConfirmDeleteSupplier(true)}
+                      style={{
+                        color: "var(--status-danger, #dc2626)",
+                        borderColor: "var(--status-danger, #dc2626)",
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      <span>Remove Supplier</span>
+                    </button>
+                  ) : (
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        gap: "6px",
+                        alignItems: "center",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={deletingSupplier || updatingSupplier}
+                        onClick={handleDeleteSupplier}
+                        style={{
+                          background: "var(--status-danger, #dc2626)",
+                          color: "#fff",
+                          border: "none",
+                        }}
+                      >
+                        {deletingSupplier ? "Removing..." : "Confirm Remove"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={deletingSupplier}
+                        onClick={() => setConfirmDeleteSupplier(false)}
+                      >
+                        Keep
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  style={{ display: "flex", gap: "10px", alignItems: "center" }}
+                >
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={updatingSupplier || deletingSupplier}
+                    onClick={() => {
+                      setEditingSupplier(null);
+                      setConfirmDeleteSupplier(false);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={updatingSupplier || deletingSupplier}
+                  >
+                    {updatingSupplier ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

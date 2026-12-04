@@ -77,6 +77,68 @@ router.post('/', async (req, res) => {
   }
 });
 
+// PUT /suppliers/:id - Update Supplier
+router.put('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, mobile, address, gstin, pan, notes } = req.body;
+
+    const existing = await prisma.supplier.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Supplier not found' });
+    }
+
+    if (name !== undefined && (!name || !name.trim())) {
+      return res.status(400).json({ error: 'Supplier name is required' });
+    }
+
+    const updated = await prisma.supplier.update({
+      where: { id },
+      data: {
+        name: name !== undefined ? name.trim() : existing.name,
+        mobile: mobile !== undefined ? (mobile ? mobile.trim() : null) : existing.mobile,
+        address: address !== undefined ? (address ? address.trim() : null) : existing.address,
+        gstin: gstin !== undefined ? (gstin && gstin.trim() ? gstin.trim().toUpperCase() : null) : existing.gstin,
+        pan: pan !== undefined ? (pan && pan.trim() ? pan.trim().toUpperCase() : null) : existing.pan,
+        notes: notes !== undefined ? (notes ? notes.trim() : null) : existing.notes,
+      },
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Error updating supplier:', error);
+    res.status(500).json({ error: 'Failed to update supplier', details: error.message });
+  }
+});
+
+// DELETE /suppliers/:id - Remove Supplier (only if no purchases exist)
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const existing = await prisma.supplier.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Supplier not found' });
+    }
+
+    const purchaseCount = await prisma.purchase.count({
+      where: { supplierId: id },
+    });
+
+    if (purchaseCount > 0) {
+      return res.status(409).json({
+        error: `Cannot remove "${existing.name}" because ${purchaseCount} existing purchase(s) are linked to this supplier.`,
+      });
+    }
+
+    await prisma.supplier.delete({ where: { id } });
+    res.json({ message: 'Supplier removed successfully', id });
+  } catch (error) {
+    console.error('Error removing supplier:', error);
+    res.status(500).json({ error: 'Failed to remove supplier', details: error.message });
+  }
+});
+
 // GET /suppliers/:id/ledger - Detailed supplier ledger and payables statement
 router.get('/:id/ledger', async (req, res) => {
   try {
