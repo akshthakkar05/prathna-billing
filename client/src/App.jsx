@@ -306,6 +306,10 @@ const getLogoSrc = (logoUrl) => {
   if (logoUrl.startsWith('data:') || logoUrl.startsWith('blob:') || logoUrl.startsWith('http://') || logoUrl.startsWith('https://')) {
     return logoUrl;
   }
+  // Uploaded logos (/assets/logo/company-logo.png?v=...) live on the backend API
+  if (logoUrl.startsWith('/assets/logo/company-logo')) {
+    return getApiUrl(logoUrl);
+  }
   if (logoUrl.startsWith('/assets/')) {
     return logoUrl; // Bundled static asset (instant 0ms load)
   }
