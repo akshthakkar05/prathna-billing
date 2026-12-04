@@ -103,7 +103,7 @@ html, body {
 }
 
 .sidebar-header {
-  padding: 20px 20px 16px 20px;
+  padding: 14px 12px 12px 12px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -776,8 +776,8 @@ html, body {
 
 /* Company Logo & Branding */
 .sidebar-logo {
-  max-height: 80px;
-  max-width: 195px;
+  max-height: 120px;
+  max-width: 225px;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -1144,8 +1144,8 @@ html, body {
 }
 
 .dashboard-brand-badge {
-  height: 52px;
-  max-width: 130px;
+  height: 68px;
+  max-width: 165px;
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 2px 4px rgba(0,0,0,0.06));
@@ -1497,8 +1497,8 @@ h1, h2, h3, h4, h5, h6,
 }
 
 .login-logo {
-  max-height: 135px;
-  max-width: 290px;
+  max-height: 165px;
+  max-width: 320px;
   width: auto;
   height: auto;
   object-fit: contain;

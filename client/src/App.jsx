@@ -3160,7 +3160,7 @@ export default function App() {
                 onClick={() => handleNavClick("invoice")}
                 title="Create a new GST sales invoice"
               >
-                <Plus size={20} /> + New Bill
+                <Plus size={20} /> New Bill
               </button>
             </div>
 
