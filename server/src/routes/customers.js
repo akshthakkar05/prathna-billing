@@ -125,6 +125,10 @@ router.put('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
+    if (name !== undefined && (!name || !name.trim())) {
+      return res.status(400).json({ error: 'Customer name is required' });
+    }
+
     const cleanGstin = gstin !== undefined ? (gstin && gstin.trim() ? gstin.trim().toUpperCase() : null) : existing.gstin;
 
     let cleanState = existing.state;

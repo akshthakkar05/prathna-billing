@@ -116,6 +116,98 @@ function resolveCustomerStateCode(customer) {
   return null;
 }
 
+function isNoGstValue(gstin) {
+  if (!gstin || typeof gstin !== "string") return false;
+  const clean = gstin.trim().toUpperCase();
+  return clean === "NO-GST" || clean === "NO GST";
+}
+
+function CustomerGstinInput({
+  value,
+  onChangeGstin,
+  onDetectedState,
+  hint = "Leave blank or select NO-GST for non-GST companies. Auto-detects state code prefix.",
+  marginBottom,
+}) {
+  const isNoGst = isNoGstValue(value);
+  return (
+    <div
+      className="form-group"
+      style={marginBottom !== undefined ? { marginBottom } : undefined}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "8px",
+          marginBottom: "6px",
+          flexWrap: "wrap",
+        }}
+      >
+        <label className="form-label" style={{ marginBottom: 0 }}>
+          GSTIN{" "}
+          <span className="form-label-optional">
+            (optional, if registered business)
+          </span>
+        </label>
+        <label
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            fontSize: "0.8125rem",
+            fontWeight: 600,
+            cursor: "pointer",
+            color: isNoGst ? "var(--primary)" : "var(--text-secondary)",
+            background: isNoGst ? "var(--primary-light, #eef2ff)" : "var(--bg-canvas)",
+            border: `1px solid ${isNoGst ? "var(--primary)" : "var(--border)"}`,
+            padding: "3px 9px",
+            borderRadius: "6px",
+            userSelect: "none",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={isNoGst}
+            onChange={(e) => {
+              onChangeGstin(e.target.checked ? "NO-GST" : "");
+            }}
+            style={{ accentColor: "var(--primary)", cursor: "pointer" }}
+          />
+          <span>NO-GST (Non-GST Company)</span>
+        </label>
+      </div>
+      <input
+        type="text"
+        className="form-input"
+        placeholder={isNoGst ? "NO-GST (Non-GST Company)" : "15-character GSTIN"}
+        value={value || ""}
+        disabled={isNoGst}
+        style={
+          isNoGst
+            ? {
+                background: "var(--bg-canvas)",
+                color: "var(--text-secondary)",
+                fontWeight: 600,
+                cursor: "not-allowed",
+              }
+            : undefined
+        }
+        onChange={(e) => {
+          const val = e.target.value.toUpperCase();
+          onChangeGstin(val);
+          const detectedState = getStateCodeFromGSTIN(val);
+          if (detectedState && onDetectedState) {
+            onDetectedState(detectedState);
+          }
+        }}
+      />
+      {hint && <span className="form-hint">{hint}</span>}
+    </div>
+  );
+}
+
 const VALID_TABS = [
   "dashboard",
   "invoice",
@@ -530,6 +622,8 @@ export default function App() {
     state: "24", // Default to Gujarat (code: 24)
   });
   const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(null);
+  const [updatingCustomer, setUpdatingCustomer] = useState(false);
   const [showQuickCustomerModal, setShowQuickCustomerModal] = useState(false);
   const [quickCustForm, setQuickCustForm] = useState({
     name: "",
@@ -1384,6 +1478,41 @@ export default function App() {
       showToast(err.message, "error");
     } finally {
       setCreatingCustomer(false);
+    }
+  };
+
+  const handleUpdateCustomer = async (e) => {
+    e.preventDefault();
+    if (!editingCustomer) return;
+    if (!editingCustomer.name || !editingCustomer.name.trim()) {
+      showToast("Customer name is required", "error");
+      return;
+    }
+
+    setUpdatingCustomer(true);
+    try {
+      const res = await authFetch(`/customers/${editingCustomer.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editingCustomer.name,
+          mobile: editingCustomer.mobile || "",
+          address: editingCustomer.address || "",
+          gstin: editingCustomer.gstin || "",
+          state: editingCustomer.state || "24",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update customer");
+
+      showToast(`Customer "${data.name}" updated successfully!`, "success");
+      setEditingCustomer(null);
+      await loadData();
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setUpdatingCustomer(false);
     }
   };
 
@@ -7557,33 +7686,15 @@ export default function App() {
                   />
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">
-                    GSTIN{" "}
-                    <span className="form-label-optional">
-                      (optional, if registered business)
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="15-character GSTIN"
-                    value={customerForm.gstin}
-                    onChange={(e) => {
-                      const val = e.target.value.toUpperCase();
-                      const detectedState = getStateCodeFromGSTIN(val);
-                      setCustomerForm({
-                        ...customerForm,
-                        gstin: val,
-                        ...(detectedState ? { state: detectedState } : {}),
-                      });
-                    }}
-                  />
-                  <span className="form-hint">
-                    Leave blank for regular retail consumers. Auto-detects state
-                    code prefix.
-                  </span>
-                </div>
+                <CustomerGstinInput
+                  value={customerForm.gstin}
+                  onChangeGstin={(val) =>
+                    setCustomerForm((prev) => ({ ...prev, gstin: val }))
+                  }
+                  onDetectedState={(detectedState) =>
+                    setCustomerForm((prev) => ({ ...prev, state: detectedState }))
+                  }
+                />
 
                 <div className="form-group">
                   <label className="form-label">
@@ -7739,15 +7850,42 @@ export default function App() {
                                 )}
                               </td>
                               <td style={{ textAlign: "right" }}>
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  onClick={() => openCustomerLedger(c)}
-                                  title="View Customer Account Statement & Ledger"
+                                <div
+                                  style={{
+                                    display: "inline-flex",
+                                    gap: "6px",
+                                    alignItems: "center",
+                                    justifyContent: "flex-end",
+                                  }}
                                 >
-                                  <Receipt size={13} />
-                                  <span>Statement / Ledger</span>
-                                </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() =>
+                                      setEditingCustomer({
+                                        id: c.id,
+                                        name: c.name || "",
+                                        mobile: c.mobile || "",
+                                        address: c.address || "",
+                                        gstin: c.gstin || "",
+                                        state: resolveCustomerStateCode(c) || "24",
+                                      })
+                                    }
+                                    title="Edit Customer Details"
+                                  >
+                                    <Edit2 size={13} />
+                                    <span>Edit</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() => openCustomerLedger(c)}
+                                    title="View Customer Account Statement & Ledger"
+                                  >
+                                    <Receipt size={13} />
+                                    <span>Statement / Ledger</span>
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -9529,32 +9667,17 @@ export default function App() {
                 />
               </div>
 
-              <div className="form-group" style={{ marginBottom: "12px" }}>
-                <label className="form-label">
-                  GSTIN{" "}
-                  <span className="form-label-optional">
-                    (optional, for B2B tax invoice)
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="15-character GSTIN"
-                  value={quickCustForm.gstin}
-                  onChange={(e) => {
-                    const val = e.target.value.toUpperCase();
-                    const detectedState = getStateCodeFromGSTIN(val);
-                    setQuickCustForm({
-                      ...quickCustForm,
-                      gstin: val,
-                      ...(detectedState ? { state: detectedState } : {}),
-                    });
-                  }}
-                />
-                <span className="form-hint">
-                  Auto-detects 2-digit state code prefix if entered.
-                </span>
-              </div>
+              <CustomerGstinInput
+                value={quickCustForm.gstin}
+                marginBottom="12px"
+                hint="Choose NO-GST for non-GST companies, or enter GSTIN to auto-detect state."
+                onChangeGstin={(val) =>
+                  setQuickCustForm((prev) => ({ ...prev, gstin: val }))
+                }
+                onDetectedState={(detectedState) =>
+                  setQuickCustForm((prev) => ({ ...prev, state: detectedState }))
+                }
+              />
 
               <div className="form-group" style={{ marginBottom: "12px" }}>
                 <label className="form-label">
@@ -9791,6 +9914,168 @@ export default function App() {
                       <CheckCircle2 size={16} /> Save & Select
                     </>
                   )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: EDIT CUSTOMER */}
+      {/* ========================================================================= */}
+      {editingCustomer && (
+        <div
+          className="modal-backdrop"
+          onClick={() => !updatingCustomer && setEditingCustomer(null)}
+        >
+          <div
+            className="modal-content"
+            style={{ maxWidth: "500px" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">Edit Customer Details</div>
+                <div
+                  style={{
+                    fontSize: "0.875rem",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  Update customer contact, GSTIN, or place of supply
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setEditingCustomer(null)}
+                disabled={updatingCustomer}
+                style={{ border: "none" }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateCustomer}>
+              <div className="form-group" style={{ marginBottom: "12px" }}>
+                <label className="form-label">
+                  Customer Name{" "}
+                  <span style={{ color: "var(--status-danger)" }}>*</span>
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Customer or business name"
+                  required
+                  autoFocus
+                  value={editingCustomer.name || ""}
+                  onChange={(e) =>
+                    setEditingCustomer({
+                      ...editingCustomer,
+                      name: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: "12px" }}>
+                <label className="form-label">
+                  Mobile Number{" "}
+                  <span className="form-label-optional">(optional)</span>
+                </label>
+                <input
+                  type="tel"
+                  className="form-input"
+                  placeholder="10-digit mobile number"
+                  value={editingCustomer.mobile || ""}
+                  onChange={(e) =>
+                    setEditingCustomer({
+                      ...editingCustomer,
+                      mobile: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <CustomerGstinInput
+                value={editingCustomer.gstin || ""}
+                marginBottom="12px"
+                onChangeGstin={(val) =>
+                  setEditingCustomer((prev) => ({ ...prev, gstin: val }))
+                }
+                onDetectedState={(detectedState) =>
+                  setEditingCustomer((prev) => ({
+                    ...prev,
+                    state: detectedState,
+                  }))
+                }
+              />
+
+              <div className="form-group" style={{ marginBottom: "12px" }}>
+                <label className="form-label">
+                  State / Place of Supply{" "}
+                  <span className="form-label-optional">(GST Code)</span>
+                </label>
+                <select
+                  className="form-select"
+                  value={editingCustomer.state || "24"}
+                  onChange={(e) =>
+                    setEditingCustomer({
+                      ...editingCustomer,
+                      state: e.target.value,
+                    })
+                  }
+                >
+                  {Object.entries(INDIAN_STATES).map(([code, name]) => (
+                    <option key={code} value={code}>
+                      {code} - {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: "20px" }}>
+                <label className="form-label">
+                  Billing Address{" "}
+                  <span className="form-label-optional">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Billing / delivery address, city, state"
+                  value={editingCustomer.address || ""}
+                  onChange={(e) =>
+                    setEditingCustomer({
+                      ...editingCustomer,
+                      address: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  gap: "10px",
+                  justifyContent: "flex-end",
+                  alignItems: "center",
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={updatingCustomer}
+                  onClick={() => setEditingCustomer(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={updatingCustomer}
+                >
+                  {updatingCustomer ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
